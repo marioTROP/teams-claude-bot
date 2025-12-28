@@ -1,0 +1,287 @@
+# Docker Compose Agent Implementation Examples
+# July 2025 Docker Agent Features
+
+# Example 1: Simple LLM Agent with Local Model
+version: '3.9'
+
+services:
+  # Single agent with local model
+  assistant:
+    image: python:3.11-slim
+    volumes:
+      - ./agent-code:/app
+    working_dir: /app
+    command: python main.py
+    environment:
+      - MODEL_ENDPOINT=${MODEL_RUNNER_URL}
+      - MODEL_NAME=${MODEL_RUNNER_MODEL}
+    models:
+      llama3:
+        endpoint_var: MODEL_RUNNER_URL
+        model_var: MODEL_RUNNER_MODEL
+    ports:
+      - "8000:8000"
+
+models:
+  llama3:
+    model: meta/llama3:8B-Q4_0
+    context_size: 4096
+    runtime_flags:
+      - "--gpu-layers=35"
+      - "--temperature=0.7"
+
+---
+# Example 2: Multi-Agent System with MCP Gateway
+version: '3.9'
+
+services:
+  # Orchestrator agent that coordinates other agents
+  orchestrator:
+    build: ./orchestrator
+    ports:
+      - "8080:8080"
+    environment:
+      - WORKER_AGENT_URL=http://worker:8001
+      - RESEARCHER_AGENT_URL=http://researcher:8002
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+    models:
+      gpt4:
+        endpoint_var: LLM_ENDPOINT
+    depends_on:
+      - worker
+      - researcher
+
+  # Worker agent for code generation
+  worker:
+    build: ./worker
+    environment:
+      - MCPGATEWAY_ENDPOINT=http://mcp-gateway:8811/sse
+    models:
+      codellama:
+        endpoint_var: CODE_MODEL_URL
+    depends_on:
+      - mcp-gateway
+
+  # Research agent for web search
+  researcher:
+    build: ./researcher
+    environment:
+      - MCPGATEWAY_ENDPOINT=http://mcp-gateway:8811/sse
+    models:
+      mixtral:
+        endpoint_var: RESEARCH_MODEL_URL
+    depends_on:
+      - mcp-gateway
+
+  # MCP Gateway for secure tool access
+  mcp-gateway:
+    image: docker/mcp-gateway:latest
+    use_api_socket: true
+    command:
+      - --transport=sse
+      - --servers=github,duckduckgo,filesystem
+      - --interceptor
+      - after:exec:echo "Tool called: $(cat)" >&2
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+
+models:
+  gpt4:
+    model: openai/gpt-4-turbo
+    context_size: 128000
+    
+  codellama:
+    model: meta/codellama:34B-Q5_K_M
+    context_size: 16384
+    runtime_flags:
+      - "--code-mode=true"
+      
+  mixtral:
+    model: mistralai/mixtral:8x7B
+    context_size: 32768
+
+---
+# Example 3: Production Agent with Docker Offload
+version: '3.9'
+
+x-offload: &offload
+  x-docker-offload:
+    enabled: true
+    resources:
+      gpu: "1"
+      memory: "32GB"
+
+services:
+  production-agent:
+    image: company/production-agent:latest
+    <<: *offload
+    ports:
+      - "443:443"
+    environment:
+      - NODE_ENV=production
+      - LOG_LEVEL=info
+      - REDIS_URL=redis://cache:6379
+      - POSTGRES_URL=${DATABASE_URL}
+    models:
+      primary:
+        endpoint_var: PRIMARY_MODEL_URL
+      fallback:
+        endpoint_var: FALLBACK_MODEL_URL
+    depends_on:
+      - cache
+      - mcp-gateway
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    deploy:
+      replicas: 3
+      restart_policy:
+        condition: on-failure
+        delay: 5s
+        max_attempts: 3
+
+  cache:
+    image: redis:7-alpine
+    volumes:
+      - redis-data:/data
+
+  mcp-gateway:
+    image: docker/mcp-gateway:latest
+    use_api_socket: true
+    command:
+      - --transport=sse
+      - --servers=postgres,stripe,sendgrid
+      - --auth-mode=oauth
+      - --log-level=info
+    secrets:
+      - mcp-oauth-key
+    
+models:
+  primary:
+    model: anthropic/claude-3-opus
+    context_size: 200000
+    
+  fallback:
+    model: openai/gpt-4o
+    context_size: 128000
+
+volumes:
+  redis-data:
+
+secrets:
+  mcp-oauth-key:
+    external: true
+
+---
+# Example 4: Teams Bot Agent Integration
+version: '3.9'
+
+services:
+  teams-bot-agent:
+    build: .
+    ports:
+      - "3978:3978"
+    environment:
+      # Teams Bot Framework
+      - MicrosoftAppId=${MICROSOFT_APP_ID}
+      - MicrosoftAppPassword=${MICROSOFT_APP_PASSWORD}
+      - TEAMS_WEBHOOK_URL=${TEAMS_WEBHOOK_URL}
+      
+      # Agent Configuration
+      - AGENT_MODE=conversational
+      - RESPONSE_STYLE=professional
+      
+      # MCP Gateway for tools
+      - MCPGATEWAY_ENDPOINT=http://mcp-gateway:8811/sse
+    models:
+      chat:
+        endpoint_var: CHAT_MODEL_URL
+      summarize:
+        endpoint_var: SUMMARY_MODEL_URL
+    depends_on:
+      - mcp-gateway
+      - document-processor
+
+  document-processor:
+    build: ./document-processor
+    environment:
+      - EXTRACTION_MODEL_URL=${EXTRACTION_MODEL_URL}
+    models:
+      extraction:
+        endpoint_var: EXTRACTION_MODEL_URL
+
+  mcp-gateway:
+    image: docker/mcp-gateway:latest
+    use_api_socket: true
+    command:
+      - --transport=sse
+      - --servers=sharepoint,outlook,teams
+      - --auth-mode=azure-ad
+      - --tenant-id=${AZURE_TENANT_ID}
+    secrets:
+      - azure-client-secret
+
+models:
+  chat:
+    model: microsoft/phi-3-medium
+    context_size: 128000
+    
+  summarize:
+    model: meta/llama3:8B
+    context_size: 8192
+    runtime_flags:
+      - "--summarization-mode=true"
+      
+  extraction:
+    model: unstructured/donut-base
+    context_size: 4096
+
+secrets:
+  azure-client-secret:
+    file: ./secrets/azure-client-secret
+
+---
+# Example 5: Development Environment with Hot Reload
+version: '3.9'
+
+services:
+  dev-agent:
+    build:
+      context: .
+      target: development
+    volumes:
+      - ./src:/app/src:ro
+      - ./tests:/app/tests:ro
+      - node_modules:/app/node_modules
+    ports:
+      - "3000:3000"
+      - "9229:9229"  # Node.js debugger
+    environment:
+      - NODE_ENV=development
+      - DEBUG=agent:*
+      - WATCH_MODE=true
+    models:
+      dev:
+        endpoint_var: DEV_MODEL_URL
+    command: npm run dev
+
+  # Local MCP servers for development
+  mcp-mock-server:
+    build: ./mcp-mock
+    ports:
+      - "8812:8812"
+    volumes:
+      - ./mock-data:/data
+
+models:
+  dev:
+    model: ollama/llama3:latest
+    context_size: 4096
+    runtime_flags:
+      - "--verbose=true"
+      - "--stream=true"
+
+volumes:
+  node_modules:

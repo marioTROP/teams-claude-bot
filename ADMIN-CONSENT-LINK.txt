@@ -1,0 +1,52 @@
+================================================================================
+SEND THIS TO ADMIN - Azure Portal Admin Consent Required
+================================================================================
+
+Hi Admin,
+
+Please grant admin consent for the ChatBotEmail app permissions.
+
+🔗 DIRECT LINK TO API PERMISSIONS PAGE:
+https://portal.azure.com/#view/Microsoft_AAD_RegisteredApps/ApplicationMenuBlade/~/CallAnAPI/appId/5a108e8d-0e52-4a4e-ae7f-016a06218960/isMSAApp~/false
+
+================================================================================
+
+INSTRUCTIONS FOR ADMIN:
+1. Click the link above (requires admin login)
+2. You'll see the "API permissions" page for ChatBotEmail app
+3. Click the button: "Grant admin consent for Tropical"
+4. Click "Yes" to confirm
+5. Done! ✅
+
+================================================================================
+
+WHAT PERMISSIONS ARE BEING CONSENTED:
+
+Application Permissions (for Teams bot functionality):
+✅ Chat.Create - Create chats with users
+✅ Chat.ReadWrite.All - Send and read chat messages
+✅ ChatMessage.Read.All - Read chat messages
+✅ Teamwork.Migrate.All - Alternative messaging permission
+✅ User.Read.All - Read user profiles
+✅ ChannelMessage.Send - Send channel messages
+✅ Mail.Send - Send email notifications
+✅ Group.Read.All - Read group information
+✅ And 12 other delegated permissions for user context
+
+All permissions are for the Teams Claude Bot to function properly.
+
+================================================================================
+
+ALTERNATIVE: If the link doesn't work, manually navigate:
+1. Go to: https://portal.azure.com
+2. Azure Active Directory → App registrations
+3. Search for: ChatBotEmail
+4. Click: API permissions (left sidebar)
+5. Click: "Grant admin consent for Tropical"
+
+================================================================================
+
+After consent is granted, the bot will be able to send Teams messages! 🎉
+
+App ID: 5a108e8d-0e52-4a4e-ae7f-016a06218960
+Tenant ID: 68587558-84d0-4633-b3a9-9e1a946a7f81

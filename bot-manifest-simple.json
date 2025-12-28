@@ -1,0 +1,41 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/teams/v1.16/MicrosoftTeams.schema.json",
+  "manifestVersion": "1.16",
+  "version": "1.0.0",
+  "id": "bec79520-e870-48a1-89f3-6ed0ff658fdd",
+  "developer": {
+    "name": "Teams Claude Bot",
+    "websiteUrl": "https://teams-bot.whitestone-24f04c42.eastus2.azurecontainerapps.io",
+    "privacyUrl": "https://privacy.microsoft.com",
+    "termsOfUseUrl": "https://www.microsoft.com/en-us/legal/intellectualproperty/copyright/default.aspx"
+  },
+  "name": {
+    "short": "Claude Bot",
+    "full": "Teams Claude Bot Assistant"
+  },
+  "description": {
+    "short": "AI-powered assistant for Teams",
+    "full": "An intelligent Teams bot powered by Claude AI that helps with conversations, document processing, research, and specialized maritime tasks."
+  },
+  "accentColor": "#FFFFFF",
+  "bots": [
+    {
+      "botId": "bec79520-e870-48a1-89f3-6ed0ff658fdd",
+      "scopes": [
+        "personal",
+        "team",
+        "groupchat"
+      ],
+      "supportsFiles": true,
+      "isNotificationOnly": false
+    }
+  ],
+  "permissions": [
+    "identity",
+    "messageTeamMembers"
+  ],
+  "validDomains": [
+    "*.botframework.com",
+    "teams-bot.whitestone-24f04c42.eastus2.azurecontainerapps.io"
+  ]
+}

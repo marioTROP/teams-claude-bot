@@ -1,0 +1,237 @@
+# Docker Compose for Cloud-Hosted Teams Bot with MCP Servers
+version: '3.9'
+
+services:
+  # =============================================================================
+  # MAIN TEAMS BOT APPLICATION
+  # =============================================================================
+  teams-bot:
+    build: 
+      context: .
+      dockerfile: Dockerfile.cloud
+    ports:
+      - "3978:3978"
+    environment:
+      - NODE_ENV=production
+      - LOG_LEVEL=info
+      
+      # Azure Key Vault Configuration
+      - AZURE_KEY_VAULT_NAME=${AZURE_KEY_VAULT_NAME}
+      - AZURE_SUBSCRIPTION_ID=${AZURE_SUBSCRIPTION_ID}
+      - AZURE_RESOURCE_GROUP=${AZURE_RESOURCE_GROUP}
+      
+      # MCP Gateway endpoints (cloud-hosted)
+      - MCPGATEWAY_ENDPOINT=http://mcp-gateway:8811/sse
+      - MCP_SHAREPOINT_ENDPOINT=http://mcp-sharepoint:8812/sse
+      - MCP_OUTLOOK_ENDPOINT=http://mcp-outlook:8813/sse
+      - MCP_TEAMS_ENDPOINT=http://mcp-teams:8814/sse
+      - MCP_GITHUB_ENDPOINT=http://mcp-github:8815/sse
+      
+      # Agent Configuration
+      - AGENT_MODE=conversational
+      - RESPONSE_STYLE=professional
+      - MAX_RESPONSE_LENGTH=4000
+      - ENABLE_DOCUMENT_PROCESSING=true
+      - ENABLE_GRAPH_INTEGRATION=true
+      
+    depends_on:
+      - mcp-gateway
+      - mcp-sharepoint
+      - mcp-outlook
+      - mcp-teams
+      - mcp-github
+      - redis-cache
+    
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3978/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    
+    deploy:
+      replicas: 2
+      restart_policy:
+        condition: on-failure
+        delay: 10s
+        max_attempts: 3
+
+  # =============================================================================
+  # MCP GATEWAY - Central routing and authentication
+  # =============================================================================
+  mcp-gateway:
+    image: mcpservers/gateway:latest
+    environment:
+      - MCP_AUTH_MODE=azure-ad
+      - AZURE_TENANT_ID_SECRET=azure-tenant-id
+      - AZURE_CLIENT_ID_SECRET=azure-client-id  
+      - AZURE_CLIENT_SECRET=azure-client-secret
+      - MCP_LOG_LEVEL=info
+      - REDIS_URL=redis://redis-cache:6379
+    ports:
+      - "8811:8811"
+    command:
+      - --transport=sse
+      - --auth-mode=azure-ad
+      - --log-level=info
+      - --cache-backend=redis
+    depends_on:
+      - redis-cache
+    volumes:
+      - mcp-logs:/var/log/mcp
+
+  # =============================================================================
+  # MCP SHAREPOINT SERVER - Document and file access
+  # =============================================================================
+  mcp-sharepoint:
+    image: mcpservers/sharepoint:latest
+    environment:
+      - AZURE_TENANT_ID_SECRET=azure-tenant-id
+      - SHAREPOINT_CLIENT_ID_SECRET=azure-client-id
+      - SHAREPOINT_CLIENT_SECRET=azure-client-secret
+      - SHAREPOINT_SCOPES=https://graph.microsoft.com/Sites.Read.All,https://graph.microsoft.com/Files.Read.All
+      - CACHE_TTL=300
+    ports:
+      - "8812:8812"
+    command:
+      - --transport=sse
+      - --enable-caching=true
+      - --max-file-size=50MB
+    volumes:
+      - sharepoint-cache:/tmp/sharepoint-cache
+      - mcp-logs:/var/log/mcp
+
+  # =============================================================================  
+  # MCP OUTLOOK SERVER - Email and calendar integration
+  # =============================================================================
+  mcp-outlook:
+    image: mcpservers/outlook:latest
+    environment:
+      - AZURE_TENANT_ID_SECRET=azure-tenant-id
+      - OUTLOOK_CLIENT_ID_SECRET=azure-client-id
+      - OUTLOOK_CLIENT_SECRET=azure-client-secret
+      - OUTLOOK_SCOPES=https://graph.microsoft.com/Mail.Read,https://graph.microsoft.com/Calendars.Read
+      - MAX_EMAILS_PER_QUERY=100
+    ports:
+      - "8813:8813"
+    command:
+      - --transport=sse
+      - --enable-pagination=true
+      - --cache-emails=true
+    volumes:
+      - outlook-cache:/tmp/outlook-cache
+      - mcp-logs:/var/log/mcp
+
+  # =============================================================================
+  # MCP TEAMS SERVER - Teams conversations and channels
+  # =============================================================================
+  mcp-teams:
+    image: mcpservers/teams:latest
+    environment:
+      - AZURE_TENANT_ID_SECRET=azure-tenant-id
+      - TEAMS_CLIENT_ID_SECRET=azure-client-id
+      - TEAMS_CLIENT_SECRET=azure-client-secret
+      - TEAMS_SCOPES=https://graph.microsoft.com/Team.ReadBasic.All,https://graph.microsoft.com/Channel.ReadBasic.All
+      - MAX_MESSAGES_PER_QUERY=50
+    ports:
+      - "8814:8814"
+    command:
+      - --transport=sse
+      - --enable-real-time=false
+      - --cache-conversations=true
+    volumes:
+      - teams-cache:/tmp/teams-cache
+      - mcp-logs:/var/log/mcp
+
+  # =============================================================================
+  # MCP GITHUB SERVER - Repository and code access
+  # =============================================================================
+  mcp-github:
+    image: mcpservers/github:latest
+    environment:
+      - GITHUB_TOKEN_SECRET=mcp-github-token
+      - GITHUB_APP_ID_SECRET=github-app-id
+      - GITHUB_PRIVATE_KEY_SECRET=github-private-key
+      - MAX_FILE_SIZE=1MB
+      - ALLOWED_REPOS=${GITHUB_ALLOWED_REPOS:-*}
+    ports:
+      - "8815:8815"
+    command:
+      - --transport=sse
+      - --enable-webhooks=false
+      - --rate-limit=5000
+    volumes:
+      - github-cache:/tmp/github-cache
+      - mcp-logs:/var/log/mcp
+
+  # =============================================================================
+  # SUPPORTING SERVICES
+  # =============================================================================
+  
+  # Redis for caching and session storage
+  redis-cache:
+    image: redis:7-alpine
+    command: redis-server --maxmemory 512mb --maxmemory-policy allkeys-lru
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Log aggregation and monitoring
+  fluent-bit:
+    image: fluent/fluent-bit:latest
+    volumes:
+      - mcp-logs:/var/log/mcp:ro
+      - ./config/fluent-bit.conf:/fluent-bit/etc/fluent-bit.conf:ro
+    environment:
+      - AZURE_LOG_ANALYTICS_WORKSPACE_ID=${AZURE_LOG_ANALYTICS_WORKSPACE_ID}
+      - AZURE_LOG_ANALYTICS_SHARED_KEY_SECRET=log-analytics-key
+    depends_on:
+      - teams-bot
+      - mcp-gateway
+
+  # Health check and monitoring
+  health-monitor:
+    image: prom/prometheus:latest
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./config/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--web.console.libraries=/etc/prometheus/console_libraries'
+      - '--web.console.templates=/etc/prometheus/consoles'
+
+# =============================================================================
+# VOLUMES
+# =============================================================================
+volumes:
+  redis-data:
+    driver: local
+  sharepoint-cache:
+    driver: local  
+  outlook-cache:
+    driver: local
+  teams-cache:
+    driver: local
+  github-cache:
+    driver: local
+  mcp-logs:
+    driver: local
+  prometheus-data:
+    driver: local
+
+# =============================================================================
+# NETWORKS
+# =============================================================================
+networks:
+  default:
+    name: teams-bot-network
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.20.0.0/16

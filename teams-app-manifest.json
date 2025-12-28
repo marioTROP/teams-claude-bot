@@ -1,0 +1,110 @@
+{
+  "$schema": "https://developer.microsoft.com/en-us/json-schemas/teams/v1.16/MicrosoftTeams.schema.json",
+  "manifestVersion": "1.16",
+  "version": "1.0.0",
+  "id": "cc8fd07d-9779-48f1-8025-9760bf14a9db",
+  "packageName": "com.tropical.teams.claudebot",
+  "developer": {
+    "name": "Tropical Shipping USA LLC",
+    "websiteUrl": "https://teams-bot.whitestone-24f04c42.eastus2.azurecontainerapps.io",
+    "privacyUrl": "https://teams-bot.whitestone-24f04c42.eastus2.azurecontainerapps.io/privacy",
+    "termsOfUseUrl": "https://teams-bot.whitestone-24f04c42.eastus2.azurecontainerapps.io/terms"
+  },
+  "icons": {
+    "color": "color.png",
+    "outline": "outline.png"
+  },
+  "name": {
+    "short": "Claude Bot",
+    "full": "Teams Claude Bot Assistant"
+  },
+  "description": {
+    "short": "AI-powered assistant for Teams",
+    "full": "An intelligent assistant that helps with document processing, summarization, and task management within Microsoft Teams."
+  },
+  "accentColor": "#773ADC",
+  "bots": [
+    {
+      "botId": "cc8fd07d-9779-48f1-8025-9760bf14a9db",
+      "scopes": [
+        "personal",
+        "team",
+        "groupchat"
+      ],
+      "supportsFiles": true,
+      "isNotificationOnly": false,
+      "commandLists": [
+        {
+          "scopes": ["personal", "team", "groupchat"],
+          "commands": [
+            {
+              "title": "help",
+              "description": "Show help and available commands"
+            },
+            {
+              "title": "analyze",
+              "description": "Analyze a document or text"
+            },
+            {
+              "title": "summarize",
+              "description": "Summarize a conversation or document"
+            },
+            {
+              "title": "task",
+              "description": "Create or manage tasks"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "permissions": [
+    "identity",
+    "messageTeamMembers"
+  ],
+  "validDomains": [
+    "teams-bot.whitestone-24f04c42.eastus2.azurecontainerapps.io"
+  ],
+  "webApplicationInfo": {
+    "id": "cc8fd07d-9779-48f1-8025-9760bf14a9db",
+    "resource": "api://teams-bot.whitestone-24f04c42.eastus2.azurecontainerapps.io/cc8fd07d-9779-48f1-8025-9760bf14a9db"
+  },
+  "authorization": {
+    "permissions": {
+      "resourceSpecific": [
+        {
+          "name": "ChannelMessage.Read.Group",
+          "type": "Application"
+        },
+        {
+          "name": "ChannelMessage.Send.Group",
+          "type": "Application"
+        },
+        {
+          "name": "TeamMember.Read.Group",
+          "type": "Application"
+        },
+        {
+          "name": "ChatMessage.Read.Chat",
+          "type": "Application"
+        },
+        {
+          "name": "ChatMessage.Send.Chat",
+          "type": "Application"
+        },
+        {
+          "name": "ChatMember.Read.Chat",
+          "type": "Application"
+        },
+        {
+          "name": "TeamsTab.Read.Group",
+          "type": "Delegated"
+        },
+        {
+          "name": "TeamsTab.Create.Group",
+          "type": "Delegated"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,118 @@
+# Claude Code Action - Automated Code Review & Issue Triage
+# Uses anthropics/claude-code-action@v1 for AI-powered automation
+# Docs: https://github.com/anthropics/claude-code-action
+
+name: Claude CI/CD
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+  issue_comment:
+    types: [created]
+  issues:
+    types: [opened, labeled]
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+
+jobs:
+  # Automated PR Review with Claude
+  pr-review:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Claude PR Review
+        uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          claude_args: |
+            --model claude-sonnet-4-5-20250929
+            --allowedTools Bash,Read,Glob,Grep
+          prompt: |
+            Review this pull request for the Teams Claude Bot project.
+
+            REPO: ${{ github.repository }}
+            PR NUMBER: ${{ github.event.pull_request.number }}
+            PR TITLE: ${{ github.event.pull_request.title }}
+
+            Focus on:
+            1. **Security**: API key handling, Teams webhook validation, Azure auth
+            2. **Bot Framework**: Correct usage of Bot Builder SDK patterns
+            3. **Document Processing**: Maritime document handling, error cases
+            4. **Adaptive Cards**: Card template correctness, action handlers
+            5. **Integration**: Luigi/Magellan API client usage
+
+            Provide specific, actionable feedback with code suggestions where applicable.
+            Post a review comment summarizing findings.
+
+  # Issue Triage with Claude
+  issue-triage:
+    if: github.event_name == 'issues' && github.event.action == 'opened'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Claude Issue Triage
+        uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          claude_args: |
+            --model claude-sonnet-4-5-20250929
+            --allowedTools Read,Glob,Grep
+          prompt: |
+            Triage this issue for the Teams Claude Bot project.
+
+            ISSUE NUMBER: ${{ github.event.issue.number }}
+            ISSUE TITLE: ${{ github.event.issue.title }}
+            ISSUE BODY: ${{ github.event.issue.body }}
+
+            Tasks:
+            1. Categorize: bug, feature, documentation, question, or enhancement
+            2. Estimate priority: P0 (critical), P1 (high), P2 (medium), P3 (low)
+            3. Suggest relevant labels
+            4. If it's a bug, suggest potential root causes based on the codebase
+            5. If it's a feature, outline implementation considerations
+
+            Add a comment with your analysis.
+
+  # Respond to @claude mentions in comments
+  claude-assist:
+    if: github.event_name == 'issue_comment' && contains(github.event.comment.body, '@claude')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Claude Assistant
+        uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          claude_args: |
+            --model claude-sonnet-4-5-20250929
+            --allowedTools Bash,Read,Glob,Grep,Write,Edit
+          prompt: |
+            You are helping with the Teams Claude Bot project - a Microsoft Teams bot
+            that processes maritime shipping documents using Claude AI.
+
+            COMMENT: ${{ github.event.comment.body }}
+            ISSUE/PR: #${{ github.event.issue.number }}
+
+            Key components:
+            - src/services/document-processor.js - Document analysis
+            - src/services/luigi-api-client.js - Magellan/Luigi integration
+            - src/cards/ - Adaptive Card templates
+            - src/bot.js - Bot Framework handler
+
+            Respond to the user's request with specific, helpful information.
+            Reference relevant code locations when applicable.
+            If code changes are requested and appropriate, implement them.

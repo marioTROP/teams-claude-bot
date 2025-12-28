@@ -1,0 +1,28 @@
+version: '3.9'
+
+services:
+  app:
+    build: .
+    env_file:
+      - .env
+    ports:
+      - '3000:3000'
+    restart: unless-stopped
+    develop:
+      watch:
+        # Sync source changes and restart the service
+        - action: sync+restart
+          path: .
+          target: /app
+          ignore:
+            - node_modules/
+            - .git/
+            - Dockerfile
+            - docker-compose.yml
+            - scripts/
+            - tests/
+        # Rebuild image if dependencies change
+        - action: rebuild
+          path: package.json
+        - action: rebuild
+          path: package-lock.json

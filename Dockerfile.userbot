@@ -1,0 +1,25 @@
+# User Bot - Runs as signed-in user with delegated permissions
+FROM node:22-alpine
+
+WORKDIR /app
+
+# Install dependencies
+COPY package*.json ./
+RUN npm ci --production
+
+# Copy app code
+COPY . .
+
+# Create directory for user tokens
+RUN mkdir -p /app/data
+
+# Environment for user-delegated mode
+ENV BOT_MODE=user-delegated
+ENV TOKEN_PATH=/app/data/user-tokens.json
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
+  CMD node -e "require('http').get('http://localhost:3978/health', (r) => process.exit(r.statusCode === 200 ? 0 : 1))"
+
+# Start the user bot
+CMD ["node", "user-bot-server.js"]

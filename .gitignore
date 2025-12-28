@@ -1,0 +1,63 @@
+# Node.js
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+package-lock.json
+
+# Build and caches
+dist/
+build/
+coverage/
+.cache/
+.tmp/
+
+# Logs
+logs/
+*.log
+*.pid
+
+# Environment files (keep examples)
+.env
+.env.*
+!.env.example
+!.env.local.example
+bot-credentials.txt
+
+# Local deployment config (contains secrets)
+scripts/config.local.env
+scripts/*.bak
+
+# OS/Editor
+.DS_Store
+*.swp
+*~
+.idea/
+.vscode/
+**/*.orig
+
+# Docker
+*.tar
+docker-compose.override.yml
+
+# Sensitive files with secrets
+.env-deploy
+GRAPH-API-INTEGRATION-SUMMARY.md
+PROJECT-HANDOFF-DOCUMENT.md
+complete-teams-bot-setup.md
+deploy-hybrid-bot.sh
+LOCAL-WEBHOOK-SETUP.md
+UNIFIED-AUTH-SETUP.md
+
+# More sensitive files with secrets
+PUSH_TO_AZURE.sh
+CONFIG-REFERENCE.md
+README-SETUP-COMPLETE.md
+TEAMS-BOT-SETUP.md
+deploy-teams-bot.sh
+setup-teams-testing.md
+user-tokens.json
+scripts/config.env
+RUN-DM-MODE.md
+TEAMS-BOT-CONFIGURATION.md
